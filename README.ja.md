@@ -37,6 +37,5 @@ MIT、[LICENSE](LICENSE) を参照。
 
 ## AI の利用について
 
-MacBook Touchpad の一部は AI コーディングツール (OpenAI Codex および
-Anthropic の Claude) の支援を受けて開発されました。すべてのコードは作者が
-レビューし、テストしています。
+MacBook Touchpad の一部は AI コーディングツール (OpenAI Codex および Anthropic の Claude) の支援を受けて開発しました。
+すべてのコードは作者がレビューし、テストしています。
