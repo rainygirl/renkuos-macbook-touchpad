@@ -21,6 +21,12 @@ x86_64 RenkuOS `r1~beta6_hrev60072_269_dirty` 전용입니다. `macbook_fnkey`�
 의존 패키지로 함께 설치되며 기존 기능 키·밝기 수정을 유지합니다. 다른 Mac
 모델과 USB ID에는 적용하지 않습니다.
 
+또는 명령 한 줄로 설치할 수도 있습니다. 아키텍처에 맞는 저장소를 알아서 고릅니다([설명](https://github.com/rainygirl/renkuos-rappmarket/blob/main/README.ko.md)):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainygirl/renkuos-rappmarket/main/install.sh | sh -s -- macbook_touchpad
+```
+
 ## 제거
 
 ```sh

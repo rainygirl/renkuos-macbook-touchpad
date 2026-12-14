@@ -22,6 +22,12 @@ Requires x86_64 RenkuOS `r1~beta6_hrev60072_269_dirty`. `macbook_fnkey` is
 installed as a dependency and its keyboard and brightness fixes are kept.
 Other Mac models and USB IDs are unchanged.
 
+Or with one command, which picks the repository for the architecture by itself ([how it works](https://github.com/rainygirl/renkuos-rappmarket#install-with-one-command)):
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/rainygirl/renkuos-rappmarket/main/install.sh | sh -s -- macbook_touchpad
+```
+
 ## Remove
 
 ```sh
