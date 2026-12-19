@@ -4,7 +4,8 @@
 
 Native raw-coordinate touchpad support for the 2010 MacBook7,1 (USB 05ac:0236).
 Single-finger movement, tap to click, physical click, dragging with the
-button held and two-finger vertical/horizontal scrolling.
+button held, two-finger vertical/horizontal scrolling and a three-finger
+horizontal swipe to the previous or next workspace.
 
 ## Install
 
@@ -27,6 +28,24 @@ Or with one command, which picks the repository for the architecture by itself (
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rainygirl/renkuos-rappmarket/main/install.sh | sh -s -- macbook_touchpad
 ```
+
+## Three-finger swipe
+
+Move three fingers left or right across the pad to switch workspaces, as
+Ctrl+Alt+Left/Right does: fingers to the left go to the next workspace,
+fingers to the right to the previous one. Only a clearly horizontal movement
+of about 13 mm counts, and one swipe switches once.
+
+To change it, create `~/config/settings/kernel/drivers/macbook_touchpad`:
+
+```
+three_finger_swipe off      # no workspace switching
+swipe_direction reverse     # fingers to the left: previous workspace
+```
+
+Restart afterwards. The swipe has been tested only with synthetic
+touch data and in a virtual machine, not yet on a real MacBook7,1
+touchpad.
 
 ## Remove
 

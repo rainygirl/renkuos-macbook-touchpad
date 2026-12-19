@@ -51,6 +51,7 @@ public:
 
 private:
 			status_t			_SetTouchpadMode(bool enabled);
+			void				_LoadTouchpadSettings();
 	static	void				_TransferCallback(void *cookie,
 									status_t status, void *data,
 									size_t actualLength);

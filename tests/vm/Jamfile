@@ -1,0 +1,12 @@
+# Place in src/add-ons/input_server/filters/macbook_touchpad_swipe/harness of
+# the patched tree and SubInclude it from the filter's Jamfile; then
+# `jam -q swipe_filter_harness`. Not part of the package.
+SubDir HAIKU_TOP src add-ons input_server filters macbook_touchpad_swipe harness ;
+
+UsePublicHeaders [ FDirName add-ons input_server ] ;
+
+Application swipe_filter_harness : swipe_filter_harness.cpp
+	: be [ TargetLibstdc++ ] [ TargetLibsupc++ ] ;
+
+# The filter resolves BInputServerFilter from the application (_APP_).
+LINKFLAGS on swipe_filter_harness += -Xlinker --export-dynamic ;

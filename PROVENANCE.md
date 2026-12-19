@@ -37,7 +37,8 @@ previous macbook_fnkey changes. Single-finger pointer motion, physical
 click and two-finger scrolling are supported in the 0.2.0 source. Other
 multitouch gestures, tap-to-click, palm classification
 and resume-time firmware-reset recovery are not implemented in this release.
-A new contact anchors without motion; two contacts scroll while three or more suspend motion.
+A new contact anchors without motion; two contacts scroll while three or more suspend motion
+(0.3.0: a clear horizontal three-finger swipe also switches workspaces, below).
 A coordinate jump larger than 1024 raw units re-anchors to avoid a teleport.
 The conversion uses 16 raw units per relative count and retains both signed
 remainders, without independent axis deadzones. Mouse speed/acceleration
@@ -75,3 +76,28 @@ the built-in touchpad and external USB HID mice, including USB receivers.
 Other input transports are not changed by the packaged USB HID module.
 Pointer coordinates and button handling remain unchanged. No global mouse
 settings or device VID/PID filters are used for the scroll preference.
+
+## Three-finger workspace swipe (0.3.0)
+
+Three or more contacts still move neither pointer nor wheel. The converter
+also tracks their average position from the moment the contact count last
+changed; a horizontal displacement of at least 1200 raw units that is at
+least twice the vertical one presses HID button 15 (previous workspace) or
+16 (next) for exactly one report. It fires once per touch (all contacts must
+lift before the next) and not again within 500 ms. A contact-count change,
+a replacement marker or a jump over 1024 units re-measures from there. The
+thresholds are initial choices derived from the measured ~90 units/mm, not
+from three-finger measurements on the hardware.
+
+The kernel cannot switch workspaces itself, so the new
+`macbook_touchpad_swipe` input_server filter removes buttons 15/16 from
+mouse messages and asks app_server for the neighbouring workspace in the
+same row, as [Haiku's switch_workspace filter](https://github.com/haiku/haiku/tree/master/src/add-ons/input_server/filters/switch_workspace)
+(MIT) does for Ctrl+Alt+Left/Right. The filter is new code written for this
+package. Settings use Haiku's standard kernel driver settings file
+(`load_driver_settings("macbook_touchpad")`).
+
+Verification: host unit tests replay synthetic Wellspring packets through
+the converter and a model of the HID button fields, MouseInputDevice and
+the filter. No real three-finger recording exists, and the gesture has not
+been run on a MacBook7,1.

@@ -15,6 +15,7 @@
 #include "QuirkyDevices.h"
 
 #include <usb/USB_hid.h>
+#include <driver_settings.h>
 #include <smbios.h>
 
 #include <stdlib.h>
@@ -97,12 +98,15 @@ HIDDevice::HIDDevice(usb_device device, const usb_configuration_info *config,
 	}
 
 	if (fMacBook71Touchpad) {
-		// Button, padding, signed LE16 relative X/Y, Wheel and AC Pan.
+		// Buttons 1, 15 and 16, padding, signed LE16 relative X/Y, Wheel and
+		// AC Pan. Buttons 15 and 16 are the three-finger swipe's previous and
+		// next workspace; the macbook_touchpad_swipe input filter takes them.
 		static const uint8 descriptor[] = {
 			0x05, 0x01, 0x09, 0x02, 0xa1, 0x01, 0x09, 0x01, 0xa1, 0x00,
-			0x05, 0x09, 0x09, 0x01, 0x15, 0x00, 0x25, 0x01,
-			0x75, 0x01, 0x95, 0x01, 0x81, 0x02,
-			0x75, 0x07, 0x95, 0x01, 0x81, 0x01,
+			0x05, 0x09, 0x09, 0x01, 0x09, 0x0f, 0x09, 0x10,
+			0x15, 0x00, 0x25, 0x01,
+			0x75, 0x01, 0x95, 0x03, 0x81, 0x02,
+			0x75, 0x05, 0x95, 0x01, 0x81, 0x01,
 			0x05, 0x01, 0x09, 0x30, 0x09, 0x31,
 			0x16, 0x00, 0x80, 0x26, 0xff, 0x7f,
 			0x75, 0x10, 0x95, 0x02, 0x81, 0x06,
@@ -313,6 +317,7 @@ HIDDevice::Open(ProtocolHandler *handler, uint32 flags)
 			return status;
 		}
 		fTouchpad.Reset();
+		_LoadTouchpadSettings();
 	}
 	atomic_add(&fOpenCount, 1);
 	mutex_unlock(&fTouchpadLock);
@@ -425,13 +430,39 @@ HIDDevice::_TransferCallback(void *cookie, status_t status, void *data,
 
 	uint8* report = device->fTransferBuffer;
 	if (device->fMacBook71Touchpad && status == B_OK) {
-		if (!device->fTouchpad.Convert(report, actualLength, device->fMouseReport))
+		if (!device->fTouchpad.Convert(report, actualLength, device->fMouseReport,
+				system_time()))
 			status = B_BAD_DATA;
 		report = device->fMouseReport;
 		actualLength = MacBookTouchpad::kReportSize;
 	}
 	atomic_set(&device->fTransferScheduled, 0);
 	device->fParser.SetReport(status, report, actualLength);
+}
+
+
+// ~/config/settings/kernel/drivers/macbook_touchpad, read whenever the
+// touchpad is opened (at boot, or when input_server restarts):
+//   three_finger_swipe off        no workspace switching (default on)
+//   swipe_direction reverse       fingers left = previous workspace
+//                                 (default natural: fingers left = next)
+void
+HIDDevice::_LoadTouchpadSettings()
+{
+	bool enabled = true;
+	bool reverse = false;
+	void* handle = load_driver_settings("macbook_touchpad");
+	if (handle != NULL) {
+		enabled = get_driver_boolean_parameter(handle, "three_finger_swipe",
+			true, true);
+		const char* direction = get_driver_parameter(handle,
+			"swipe_direction", "natural", "natural");
+		reverse = direction != NULL && strcmp(direction, "reverse") == 0;
+		unload_driver_settings(handle);
+	}
+	fTouchpad.SetSwipe(enabled, reverse);
+	TRACE_ALWAYS("MacBook7,1 touchpad: three-finger swipe %s%s\n",
+		enabled ? "on" : "off", enabled && reverse ? ", reversed" : "");
 }
 
 

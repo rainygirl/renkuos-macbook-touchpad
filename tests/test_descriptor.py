@@ -36,9 +36,20 @@ while i < len(data):
 assert bit == 72
 assert fields == [
     ((9, 1), 0, 1, 2, 0, 1),
+    ((9, 15), 1, 1, 2, 0, 1),
+    ((9, 16), 2, 1, 2, 0, 1),
     ((1, 0x30), 8, 16, 6, 0x8000, 0x7fff),
     ((1, 0x31), 24, 16, 6, 0x8000, 0x7fff),
     ((1, 0x38), 40, 16, 6, 0x8000, 0x7fff),
     ((12, 0x238), 56, 16, 6, 0x8000, 0x7fff),
 ]
-print('PASS: HID descriptor button/X/Y/Wheel/AC Pan layout, signs and relative flags')
+# Byte 0 is what MacBookTouchpad writes: physical button, then the swipe's
+# previous/next workspace buttons (HID buttons 15 and 16).
+header = (Path(__file__).resolve().parents[1] / 'src/MacBookTouchpad.h').read_text()
+for name, bit in (('kButtonPhysical', 0), ('kButtonPreviousWorkspace', 1),
+                  ('kButtonNextWorkspace', 2)):
+    assert re.search(r'%s = 0x0*%x\b' % (name, 1 << bit), header), name
+# ... and what the input filter expects them as: B_MOUSE_BUTTON(15) and (16).
+swipe = (Path(__file__).resolve().parents[1] / 'src/WorkspaceSwipe.h').read_text()
+assert 'kPrevious = 1u << 14' in swipe and 'kNext = 1u << 15' in swipe
+print('PASS: HID descriptor buttons 1/15/16, X/Y/Wheel/AC Pan layout, signs and relative flags')

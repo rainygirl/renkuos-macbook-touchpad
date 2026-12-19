@@ -4,7 +4,8 @@
 
 2010년형 MacBook7,1(USB 05ac:0236)의 원시 터치 좌표를 이용하는 터치패드
 드라이버입니다. 한 손가락 이동, 탭 투 클릭, 물리 클릭, 버튼을 누른 채 하는
-드래그, 두 손가락 세로·가로 스크롤을 지원합니다.
+드래그, 두 손가락 세로·가로 스크롤, 세 손가락 가로 스와이프로 이전·다음
+워크스페이스 전환을 지원합니다.
 
 ## 설치
 
@@ -26,6 +27,23 @@ x86_64 RenkuOS `r1~beta6_hrev60072_269_dirty` 전용입니다. `macbook_fnkey`�
 ```sh
 curl -fsSL https://raw.githubusercontent.com/rainygirl/renkuos-rappmarket/main/install.sh | sh -s -- macbook_touchpad
 ```
+
+## 세 손가락 스와이프
+
+세 손가락을 패드 위에서 왼쪽이나 오른쪽으로 밀면 Ctrl+Alt+←/→처럼
+워크스페이스가 바뀝니다. 손가락을 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전
+워크스페이스로 갑니다. 약 13mm 이상 뚜렷하게 가로로 움직일 때만 반응하고,
+한 번 밀면 한 번만 바뀝니다.
+
+바꾸려면 `~/config/settings/kernel/drivers/macbook_touchpad` 파일을 만드세요.
+
+```
+three_finger_swipe off      # 워크스페이스 전환 끄기
+swipe_direction reverse     # 손가락을 왼쪽으로: 이전 워크스페이스
+```
+
+바꾼 뒤 재부팅하세요. 스와이프는 합성 터치 데이터와 가상 머신에서만
+시험했고, 실제 MacBook7,1 터치패드에서는 아직 확인하지 못했습니다.
 
 ## 제거
 

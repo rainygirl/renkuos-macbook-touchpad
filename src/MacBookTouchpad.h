@@ -14,12 +14,56 @@ class MacBookTouchpad
 public:
 	enum { kReportSize = 9 };
 
+	// Byte 0 of the report: the physical button, then HID buttons 15 and 16,
+	// which carry a three-finger swipe to the macbook_touchpad_swipe input
+	// filter. Each is pressed for exactly one report.
+	enum {
+		kButtonPhysical = 0x01,
+		kButtonPreviousWorkspace = 0x02,
+		kButtonNextWorkspace = 0x04
+	};
+
+	// Three-finger horizontal swipe. Distances are in raw units of the
+	// contacts' average position; the pad resolves roughly 90 units per
+	// millimetre, so 1200 is about 13mm, several times the 256 a tap may roll
+	// and well short of the pad's width. The travel must be at least twice
+	// the vertical drift, so a vertical or diagonal three-finger movement
+	// never switches. One swipe fires at most once per touch: the next needs
+	// every finger lifted, and kSwipeCooldown (microseconds) more on top
+	// guards against a hand that bounces off the pad and lands again.
+	// These are initial choices, not measurements on the hardware.
+	enum {
+		kSwipeDistance = 1200,
+		kSwipeRatio = 2,
+		kSwipeJump = 1024,
+		kSwipeCooldown = 500000
+	};
+
 	MacBookTouchpad()
 	{
 		fTouchPackets = fTouchStartX = fTouchStartY = 0;
 		fTouchTravel = fTouchAlien = 0;
 		fTapCandidate = fTapPress = false;
+		fSwipeEnabled = true;
+		fSwipeReverse = false;
+		fSwipeArmed = true;
+		fSwipeFired = false;
+		fSwipeContacts = 0;
+		fSwipeStartX = fSwipeStartY = fSwipeLastX = fSwipeLastY = 0;
+		fSwipeTime = 0;
 		Reset();
+	}
+
+	// enabled: whether a three-finger swipe switches workspaces at all.
+	// reverse: false moves to the next workspace when the fingers move left,
+	// as the content follows the fingers (the default, as on macOS); true
+	// moves to the previous one instead.
+	void
+	SetSwipe(bool enabled, bool reverse)
+	{
+		fSwipeEnabled = enabled;
+		fSwipeReverse = reverse;
+		fSwipeContacts = 0;
 	}
 
 	// A tap is one contact that comes and goes quickly without travelling.
@@ -55,10 +99,12 @@ public:
 		fX = fY = fRemainderX = fRemainderY = 0;
 	}
 
-	// Unnumbered report: button, signed LE16 X/Y, Wheel, AC Pan.
-	// Caller supplies at least kReportSize bytes.
+	// Unnumbered report: buttons, signed LE16 X/Y, Wheel, AC Pan.
+	// Caller supplies at least kReportSize bytes. now is the time of the
+	// packet in microseconds (system_time() in the driver); only the swipe
+	// cooldown uses it.
 	bool
-	Convert(const uint8_t* data, size_t size, uint8_t* report)
+	Convert(const uint8_t* data, size_t size, uint8_t* report, int64_t now = 0)
 	{
 		memset(report, 0, kReportSize);
 		if (size < 30 || size > 30 + 16 * 28 || (size - 30) % 28 != 0) {
@@ -114,6 +160,11 @@ public:
 			fTouchTravel = Travel(x - fTouchStartX, y - fTouchStartY);
 		fTapCandidate = fTouchPackets > 0 && fTouchPackets <= kTapPackets
 			&& fTouchTravel <= kTapTravel;
+		// Three or more contacts move neither pointer nor wheel (below); a
+		// clear horizontal swipe presses a workspace button for this report.
+		// The next report, which the pad always sends (it reports every 8ms
+		// while touched and twice more after a lift), releases it.
+		report[0] |= Swipe(contacts, changed, (report[0] & 1) != 0, x, y, now);
 		// Ignore unsupported gestures; keep the physical button report.
 		if (contacts < 1 || contacts > 2 || changed) {
 			Reset();
@@ -179,6 +230,55 @@ public:
 	}
 
 private:
+	uint8_t
+	Swipe(int contacts, bool changed, bool button, int x, int y, int64_t now)
+	{
+		if (contacts == 0) {
+			// Every finger is off the pad: the next touch may swipe again.
+			fSwipeArmed = true;
+			fSwipeContacts = 0;
+			return 0;
+		}
+		if (contacts < 3 || button || !fSwipeEnabled) {
+			fSwipeContacts = 0;
+			return 0;
+		}
+		const int averageX = x / contacts;
+		const int averageY = y / contacts;
+		const int stepX = averageX - fSwipeLastX;
+		const int stepY = averageY - fSwipeLastY;
+		fSwipeLastX = averageX;
+		fSwipeLastY = averageY;
+		// A finger landing or lifting moves the average without the hand
+		// moving, and so does a replaced contact or a jump: measure afresh.
+		if (fSwipeContacts != contacts || changed
+			|| Abs(stepX) > kSwipeJump || Abs(stepY) > kSwipeJump) {
+			fSwipeContacts = contacts;
+			fSwipeStartX = averageX;
+			fSwipeStartY = averageY;
+			return 0;
+		}
+		if (!fSwipeArmed)
+			return 0;
+		const int dx = averageX - fSwipeStartX;
+		const int dy = averageY - fSwipeStartY;
+		if (Abs(dx) < kSwipeDistance || Abs(dx) < kSwipeRatio * Abs(dy))
+			return 0;
+		if (fSwipeFired && now - fSwipeTime < kSwipeCooldown)
+			return 0;
+		fSwipeArmed = false;
+		fSwipeFired = true;
+		fSwipeTime = now;
+		const bool next = (dx < 0) != fSwipeReverse;
+		return next ? kButtonNextWorkspace : kButtonPreviousWorkspace;
+	}
+
+	static int
+	Abs(int value)
+	{
+		return value < 0 ? -value : value;
+	}
+
 	static int
 	Read16(const uint8_t* p)
 	{
@@ -212,6 +312,17 @@ private:
 	int fTouchAlien;
 	bool fTapCandidate;
 	bool fTapPress;
+
+	// Swipe state also survives Reset(), which every three-finger packet
+	// calls: it is what stops three contacts from moving the pointer.
+	bool fSwipeEnabled;
+	bool fSwipeReverse;
+	bool fSwipeArmed;
+	bool fSwipeFired;
+	int fSwipeContacts;
+	int fSwipeStartX, fSwipeStartY;
+	int fSwipeLastX, fSwipeLastY;
+	int64_t fSwipeTime;
 };
 
 #endif
